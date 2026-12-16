@@ -91,6 +91,9 @@ A dash means the current reading is unavailable or stale. The last successful re
 dropdown, marked, after a refresh error. A reset countdown reaching zero does not assume fresh quota; the
 next read confirms it. Provider restrictions are shown separately from percentages.
 
+For examples of usage percentages, reset countdowns, and weekly limits, see
+[How to check Claude, Codex and Grok usage limits on Mac](https://sagebar.io/how-to-check-ai-usage-limits/).
+
 ## Privacy and security
 
 Pasted sessions live only in your Mac’s Keychain. Each is sent only to its own site (`claude.ai` or
