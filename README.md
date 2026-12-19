@@ -215,10 +215,11 @@ commit count, so a shallow clone would produce a wrong build number; the release
 2. Run `bash Scripts/release.sh`. It refuses to start while `SPARKLE_PUBLIC_KEY` is empty or the clone is
    shallow. It builds a universal app signed with your Developer ID Application certificate, stops if your
    Keychain’s Sparkle key doesn’t match `SPARKLE_PUBLIC_KEY`, then notarizes and staples the app and prints
-   the zip’s SHA-256. Finally it signs `build/SageBar-<version>.zip` with your Sparkle key and writes
-   `build/appcast.xml` for the new release. It publishes nothing.
-3. Publish a GitHub release for the tag with `build/SageBar-<version>.zip` attached. The appcast points at
-   that download, so publish it first.
+   the zip’s SHA-256. It copies the zip to `build/SageBar-macOS.zip`, signs `build/SageBar-<version>.zip`
+   with your Sparkle key, and writes `build/appcast.xml` for the new release. It publishes nothing.
+3. Publish a GitHub release for the tag with `build/SageBar-<version>.zip` and `build/SageBar-macOS.zip`
+   attached. The appcast points at the versioned zip, so publish it first. sagebar.io’s download button
+   points at `SageBar-macOS.zip` on the latest release and breaks if a release lacks it.
 4. Copy `build/appcast.xml` to `public/appcast.xml` in the website repository and deploy the site. Installed
    copies find the update at their next check.
 

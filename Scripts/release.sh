@@ -1,8 +1,8 @@
 #!/bin/bash
 # Builds a universal SageBar.app signed with Developer ID, notarizes and staples it, writes
-# build/SageBar-<VERSION>.zip for a GitHub release, signs that zip with Sparkle's EdDSA key, and
-# writes build/appcast.xml for sagebar.io. It publishes nothing. One-time setup, which stores an
-# app-specific password in your Keychain:
+# build/SageBar-<VERSION>.zip and its copy build/SageBar-macOS.zip for a GitHub release, signs the
+# zip with Sparkle's EdDSA key, and writes build/appcast.xml for sagebar.io. It publishes nothing.
+# One-time setup, which stores an app-specific password in your Keychain:
 #   xcrun notarytool store-credentials sagebar --apple-id <Apple ID> --team-id <team ID>
 # plus Sparkle's signing key, whose public half goes in SPARKLE_PUBLIC_KEY (see README.md).
 # Optional environment:
@@ -17,6 +17,7 @@ profile="${SAGEBAR_NOTARY_PROFILE:-sagebar}"
 version="$(<VERSION)"
 app="build/SageBar.app"
 archive="build/SageBar-$version.zip"
+website_archive="build/SageBar-macOS.zip"
 appcast="build/appcast.xml"
 sparkle_tools=".build/artifacts/sparkle/Sparkle/bin"
 
@@ -60,6 +61,8 @@ spctl --assess --type execute --verbose=2 "$app"
 rm "$archive"
 ditto "${zip_flags[@]}" "$app" "$archive"
 shasum -a 256 "$archive"
+# sagebar.io's download button links to this fixed name on the latest release, so every release needs it.
+cp "$archive" "$website_archive"
 
 # Sign the final zip, which holds the stapled app, with the private key in your Keychain.
 signature="$("$sparkle_tools/sign_update" -p "$archive")"
@@ -87,5 +90,5 @@ cat > "$appcast" <<APPCAST
 </rss>
 APPCAST
 xmllint --noout "$appcast"
-printf 'Ready to upload: %s\n' "$archive"
+printf 'Ready to upload: %s and %s\n' "$archive" "$website_archive"
 printf 'After publishing the GitHub release, copy %s to public/appcast.xml in the website repository and deploy it.\n' "$appcast"
