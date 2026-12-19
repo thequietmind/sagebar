@@ -8,7 +8,7 @@
 
 Free, open source, and native. No account or analytics.
 
-[Download for macOS](https://github.com/thequietmind/sagebar/releases/latest) •
+[Download for macOS](https://github.com/thequietmind/sagebar/releases/latest/download/SageBar-macOS.zip) •
 [sagebar.io](https://sagebar.io) •
 [Report an Issue](https://github.com/thequietmind/sagebar/issues)
 
@@ -41,10 +41,12 @@ one.
 
 ## Install
 
-Download the latest `SageBar-<version>.zip` from
-[Releases](https://github.com/thequietmind/sagebar/releases/latest), unzip it, move SageBar to
-Applications, and open it. Releases are signed with Developer ID and notarized by Apple. To start SageBar
-when you log in, turn on **Launch at login** in Settings.
+Download
+[SageBar-macOS.zip](https://github.com/thequietmind/sagebar/releases/latest/download/SageBar-macOS.zip),
+the latest release, unzip it, move SageBar to Applications, and open it. Releases are signed with Developer
+ID and notarized by Apple, and earlier versions are on the
+[Releases](https://github.com/thequietmind/sagebar/releases) page. To start SageBar when you log in, turn on
+**Launch at login** in Settings.
 
 Requires macOS 14 or later on Apple silicon or Intel.
 
