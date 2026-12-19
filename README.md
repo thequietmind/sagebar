@@ -6,7 +6,7 @@
 
 **Claude, Codex, and Grok usage in your Mac’s menu bar.**
 
-Free, open source, and native. No account, analytics, or servers.
+Free, open source, and native. No account or analytics.
 
 [Download for macOS](https://github.com/thequietmind/sagebar/releases/latest) •
 [sagebar.io](https://sagebar.io) •
@@ -36,7 +36,8 @@ one.
 - Used or remaining capacity, whichever you prefer to watch
 - A dropdown that pops out into a standalone window
 - Sessions kept in the macOS Keychain and sent only to the provider they belong to
-- A native Swift app with no dependencies, analytics, or SageBar account
+- Automatic update checks with [Sparkle](https://sparkle-project.org), which you can turn off
+- A native Swift app with no analytics or SageBar account
 
 ## Install
 
@@ -46,6 +47,22 @@ Applications, and open it. Releases are signed with Developer ID and notarized b
 when you log in, turn on **Launch at login** in Settings.
 
 Requires macOS 14 or later on Apple silicon or Intel.
+
+## Updates
+
+SageBar checks for a new version once a day. When a check finds one, the dropdown shows an **Update
+available** row instead of interrupting you; click it to open Sparkle’s update dialog, where you can
+install the update, skip that version, or be reminded later. The row stays until you do one of those.
+Nothing downloads or installs until you choose to.
+
+To stop scheduled checks, turn off **Check for updates automatically** in Settings → Updates.
+**Check for Updates…** still checks whenever you click it.
+
+Versions released before the updater was added can’t update themselves. Install a newer release manually
+once, and it offers later updates.
+
+`swift run`, `--demo`, and builds without a public key in `SPARKLE_PUBLIC_KEY` never check for updates, and
+their Updates controls are disabled.
 
 ## Connect providers
 
@@ -99,8 +116,14 @@ For examples of usage percentages, reset countdowns, and weekly limits, see
 
 Pasted sessions live only in your Mac’s Keychain. Each is sent only to its own site (`claude.ai` or
 `grok.com`) over HTTPS; SageBar refuses redirects to other hosts and doesn’t log or store responses. Codex
-handles its own credentials, and SageBar never reads Codex tokens. There’s no SageBar server, account, or
-analytics. See [SECURITY.md](SECURITY.md) to report a vulnerability.
+handles its own credentials, and SageBar never reads Codex tokens.
+
+Each update check is one HTTPS request for `https://sagebar.io/appcast.xml`. The host sees your IP address
+and a `SageBar/<version> Sparkle/<version>` user agent. No system profile is sent, and SageBar adds no query
+parameters. You can turn automatic checks off in Settings. An update you choose to install downloads from
+GitHub Releases, and Sparkle verifies its EdDSA signature before installing it.
+
+There’s no SageBar account or analytics. See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Build from source
 
@@ -113,10 +136,14 @@ bash Scripts/build-app.sh
 open build/SageBar.app
 ```
 
-The build targets your Mac’s architecture; set `SAGEBAR_UNIVERSAL=1` for Apple silicon and Intel. Builds
-are ad-hoc signed unless `SAGEBAR_SIGN_IDENTITY` names a certificate. Ad-hoc builds run fine on the Mac that
-built them, but each rebuild looks like a new app to Keychain, which asks again for the saved sessions.
-Signing with an Apple Development certificate keeps the identity stable so **Always Allow** sticks:
+The first build downloads [Sparkle](https://sparkle-project.org), SageBar’s only dependency, from GitHub at
+the version pinned in `Package.resolved`. The build targets your Mac’s architecture; set
+`SAGEBAR_UNIVERSAL=1` for Apple silicon and Intel. Builds are ad-hoc signed unless `SAGEBAR_SIGN_IDENTITY`
+names a certificate. Ad-hoc builds turn off library validation so they can load the embedded Sparkle
+framework, which has no team signature; builds signed with a certificate keep it. Ad-hoc builds run fine on
+the Mac that built them, but each rebuild looks like a new app to Keychain, which asks again for the saved
+sessions. Signing with an Apple Development certificate keeps the identity stable so **Always Allow**
+sticks:
 
 ```sh
 SAGEBAR_SIGN_IDENTITY="Apple Development" bash Scripts/build-app.sh
@@ -146,17 +173,54 @@ window when macOS doesn’t let SageBar take focus. Copy `popup-light.png` and `
 
 Core parser tests cover both Claude response formats, Codex window durations, monthly credits,
 restrictions, Grok credit periods and legacy billing, empty responses, reset boundaries, and session header
-validation.
+validation. Update tests cover when the updater may start and how long the dashboard reminder stays, and
+`UpdatePrivacyTests` checks the sources and `Scripts/build-app.sh` so SageBar can’t send a system profile or
+add feed parameters.
 
 ## Releasing
 
+### One-time setup
+
+Store notarization credentials in your Keychain, using an
+[app-specific password](https://support.apple.com/102654) when prompted:
+
+```sh
+xcrun notarytool store-credentials sagebar --apple-id <Apple ID> --team-id <team ID>
+```
+
+Generate Sparkle’s EdDSA signing key after a first `swift build` has downloaded Sparkle. This stores the
+private key in your login Keychain and prints the public key:
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys
+```
+
+Put the printed public key in `SPARKLE_PUBLIC_KEY` at the repository root, the one place the build and
+release scripts read it from, and commit it. Then export the private key to a file outside the checkout and
+keep it somewhere safe, such as a password manager. If you lose it, you can’t sign updates that installed
+copies will accept:
+
+```sh
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -x "$HOME/sparkle-private-key"
+```
+
+Delete the exported file once it’s backed up, and never commit it.
+
+### Each release
+
+Release from an up-to-date `main` with full history. Sparkle compares `CFBundleVersion`, which is the
+commit count, so a shallow clone would produce a wrong build number; the release script refuses one.
+
 1. Set the new version in `VERSION`, then commit and tag it as `v<version>`.
-2. Once, store notarization credentials, using an
-   [app-specific password](https://support.apple.com/102654) when prompted:
-   `xcrun notarytool store-credentials sagebar --apple-id <Apple ID> --team-id <team ID>`
-3. Run `bash Scripts/release.sh`. It builds a universal app signed with your Developer ID Application
-   certificate, notarizes and staples it, and prints the zip’s SHA-256.
-4. Upload `build/SageBar-<version>.zip` to a GitHub release for the tag.
+2. Run `bash Scripts/release.sh`. It refuses to start while `SPARKLE_PUBLIC_KEY` is empty or the clone is
+   shallow. It builds a universal app signed with your Developer ID Application certificate, stops if your
+   Keychain’s Sparkle key doesn’t match `SPARKLE_PUBLIC_KEY`, then notarizes and staples the app and prints
+   the zip’s SHA-256. Finally it signs `build/SageBar-<version>.zip` with your Sparkle key and writes
+   `build/appcast.xml` for the new release. It publishes nothing.
+3. Publish a GitHub release for the tag with `build/SageBar-<version>.zip` attached. The appcast points at
+   that download, so publish it first.
+4. Copy `build/appcast.xml` to `public/appcast.xml` in the website repository and deploy the site. Installed
+   copies find the update at their next check.
 
 ## Contributing
 
