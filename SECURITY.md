@@ -16,6 +16,7 @@ to reproduce. You can expect an acknowledgement within a week.
   host are refused, and responses are neither logged nor written to disk.
 - Codex is read through the installed Codex CLI, which manages its own sign-in. SageBar never reads or
   copies Codex tokens.
-- SageBar has no server, account, analytics, or crash reporting.
+- SageBar has no account, analytics, or crash reporting. Its only request beyond the providers is the
+  update check to `sagebar.io`, which carries no credentials or system profile.
 
 Only the latest release receives security fixes.
