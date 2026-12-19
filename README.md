@@ -25,11 +25,12 @@ Free, open source, and native. No account, analytics, or servers.
 ---
 
 SageBar keeps your AI plan limits in view. Each provider’s logo sits in the menu bar beside how much of its
-current window you’ve used, and the dropdown shows every limit with its reset time.
+current window you’ve used, and the dropdown shows every limit with its reset time when the provider reports
+one.
 
 ## Features
 
-- Claude session and weekly limits, Codex limits, and Grok’s weekly pool side by side
+- Claude session and weekly limits (or monthly spend for usage-billed accounts), Codex limits, and Grok’s weekly pool side by side
 - Percentages or compact fill bars in the menu bar, optionally colored by usage
 - Optional reset countdowns, such as `3d4h`
 - Used or remaining capacity, whichever you prefer to watch
