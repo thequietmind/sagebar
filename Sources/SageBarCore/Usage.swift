@@ -98,9 +98,22 @@ public enum UsageParser {
             guard !limits.contains(where: { $0.id == id }), let value, let percent = value.utilization else { continue }
             limits.append(UsageLimit(id: id, title: title, usedPercent: percent, resetsAt: isoDate(value.resets_at)))
         }
-        guard !limits.isEmpty else { throw UsageError.invalidResponse }
+        guard !limits.isEmpty else {
+            guard let spend = claudeMonthlySpend(data) else { throw UsageError.invalidResponse }
+            return UsageSnapshot(limits: [spend], fetchedAt: now)
+        }
         limits.sort { priority($0.id) < priority($1.id) }
         return UsageSnapshot(limits: limits, fetchedAt: now)
+    }
+
+    /// Usage-billed accounts report a monthly spend cap instead of quotas. It is decoded separately so that
+    /// spend data a quota response carries can never make that response fail.
+    private static func claudeMonthlySpend(_ data: Data) -> UsageLimit? {
+        guard let spend = try? JSONDecoder().decode(ClaudeSpendDocument.self, from: data).spend,
+              spend.enabled, spend.used.currency == spend.limit.currency, spend.used.exponent == spend.limit.exponent,
+              spend.used.amount_minor >= 0, spend.limit.amount_minor > 0 else { return nil }
+        let percent = Double(spend.used.amount_minor) / Double(spend.limit.amount_minor) * 100
+        return UsageLimit(id: "monthly_spend", title: "Monthly spend", usedPercent: percent, resetsAt: nil)
     }
 
     public static func codex(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
@@ -242,6 +255,12 @@ private struct ClaudeDocument: Decodable {
     let seven_day: Legacy?
     let seven_day_sonnet: Legacy?
     let seven_day_opus: Legacy?
+}
+
+private struct ClaudeSpendDocument: Decodable {
+    struct Money: Decodable { let amount_minor: Int; let currency: String; let exponent: Int }
+    struct Spend: Decodable { let enabled: Bool; let used: Money; let limit: Money }
+    let spend: Spend?
 }
 
 private struct GrokDocument: Decodable {
