@@ -37,6 +37,7 @@ struct DashboardView: View {
     let openSettings: () -> Void
     /// Opens the dashboard in its own window; nil when this view already is that window.
     var popOut: (() -> Void)?
+    var updater = AppUpdater()
 
     var body: some View {
         VStack(spacing: 12) {
@@ -58,6 +59,8 @@ struct DashboardView: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 3)
+
+            UpdateReminderRow(updater: updater)
 
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 VStack(spacing: 12) {
@@ -83,6 +86,35 @@ struct DashboardView: View {
         .padding(18)
         .frame(width: 380)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+}
+
+/// Shown after a scheduled check finds an update, until Sparkle's session for it ends.
+private struct UpdateReminderRow: View {
+    @ObservedObject var updater: AppUpdater
+
+    var body: some View {
+        if let version = updater.reminder.version {
+            Button(action: updater.checkForUpdates) {
+                HStack(spacing: 7) {
+                    Image(systemName: "arrow.down.circle.fill")
+                        .font(.system(size: 14)).foregroundStyle(sage)
+                    Text("Update available").font(.system(size: 12, weight: .semibold))
+                    Text("SageBar \(version)").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)))
+                .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .help("Show the update")
+            .accessibilityLabel("Update available: SageBar \(version)")
+        }
     }
 }
 
@@ -279,8 +311,26 @@ private struct SessionFields: View {
     }
 }
 
+private struct UpdatesSection: View {
+    @ObservedObject var updater: AppUpdater
+
+    var body: some View {
+        Section("Updates") {
+            Toggle("Check for updates automatically", isOn: $updater.automaticallyChecks)
+                .disabled(!updater.isActive)
+            Button("Check for Updates…", action: updater.checkForUpdates)
+                .disabled(!updater.canCheckForUpdates)
+            Text(updater.isActive
+                 ? "When on, SageBar checks sagebar.io once a day. It asks before downloading or installing an update."
+                 : "Updates are off in demo mode and in builds without SageBar’s update key.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+}
+
 struct PreferencesView: View {
     @ObservedObject var store: UsageStore
+    var updater = AppUpdater()
 
     var body: some View {
         Form {
@@ -345,11 +395,12 @@ struct PreferencesView: View {
                               instructions: "In your browser’s developer tools, open any grok.com request and copy its whole cookie request header, every name=value pair, not a single cookie. SageBar saves it in your Mac’s Keychain.",
                               placeholder: "Cookie header")
             }
+            UpdatesSection(updater: updater)
             if let notice = store.notice {
                 Section { Label(notice, systemImage: "exclamationmark.circle").foregroundStyle(.orange) }
             }
             Section {
-                Text("SageBar \(AppInfo.version)\nConnections go directly to the providers. No analytics or SageBar account.")
+                Text("SageBar \(AppInfo.version)\nProvider connections go directly to each provider. Update checks go to sagebar.io, and updates download from GitHub only when you choose to install one. No analytics or SageBar account.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

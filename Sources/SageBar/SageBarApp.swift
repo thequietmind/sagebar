@@ -35,6 +35,7 @@ struct SageBarApplication {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let store = UsageStore(demo: CommandLine.arguments.contains("--demo"))
+    private var updater = AppUpdater()
     private let popover = NSPopover()
     private var item: NSStatusItem?
     private var settingsWindow: NSWindow?
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
+        updater = AppUpdater(demo: store.isDemo)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item?.button {
             button.target = self
@@ -63,7 +65,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         popover.contentViewController = NSHostingController(rootView: DashboardView(
             store: store,
             openSettings: { [weak self] in self?.showSettings() },
-            popOut: { [weak self] in self?.showDashboardWindow() }
+            popOut: { [weak self] in self?.showDashboardWindow() },
+            updater: updater
         ))
         subscription = store.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.updateStatus() }
@@ -105,7 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showSettings() {
         popover.performClose(nil)
         if settingsWindow == nil {
-            let controller = NSHostingController(rootView: PreferencesView(store: store))
+            let controller = NSHostingController(rootView: PreferencesView(store: store, updater: updater))
             let window = NSWindow(contentViewController: controller)
             window.title = "SageBar Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
@@ -133,7 +136,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func showDashboardWindow() {
         popover.performClose(nil)
         if dashboardWindow == nil {
-            let controller = NSHostingController(rootView: DashboardView(store: store, openSettings: { [weak self] in self?.showSettings() }))
+            let controller = NSHostingController(rootView: DashboardView(store: store, openSettings: { [weak self] in self?.showSettings() },
+                                                                    updater: updater))
             let window = NSWindow(contentViewController: controller)
             window.title = store.isDemo ? "SageBar Preview" : "SageBar"
             window.styleMask = [.titled, .closable, .miniaturizable]
