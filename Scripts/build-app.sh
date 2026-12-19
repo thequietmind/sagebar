@@ -16,6 +16,16 @@ if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     exit 1
 fi
 build_number="${SAGEBAR_BUILD_NUMBER:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
+# Sparkle's EdDSA public key, from `generate_keys`; while it's empty the app never starts its updater.
+public_key="$(tr -d '[:space:]' < SPARKLE_PUBLIC_KEY)"
+if [[ ! "$public_key" =~ ^[A-Za-z0-9+/=]*$ ]]; then
+    printf 'SPARKLE_PUBLIC_KEY must hold a base64 EdDSA public key, not %s\n' "$public_key" >&2
+    exit 1
+fi
+public_key_entry=""
+if [[ -n "$public_key" ]]; then
+    public_key_entry="<key>SUPublicEDKey</key><string>${public_key}</string>"
+fi
 identity="${SAGEBAR_SIGN_IDENTITY:--}"
 
 swift_flags=(-c release --disable-sandbox --cache-path .build/cache)
@@ -27,8 +37,12 @@ binary_dir="$(swift build "${swift_flags[@]}" --show-bin-path)"
 
 app="$project_dir/build/SageBar.app"
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$binary_dir/SageBar" "$app/Contents/MacOS/SageBar"
+# SwiftPM finds Sparkle beside the executable; the bundle keeps it in Frameworks. ditto keeps its symlinks and modes.
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$app/Contents/MacOS/SageBar"
+sparkle="$app/Contents/Frameworks/Sparkle.framework"
+ditto "$binary_dir/Sparkle.framework" "$sparkle"
 ditto "$binary_dir/SageBar_SageBar.bundle" "$app/Contents/Resources/SageBar_SageBar.bundle"
 
 # The app icon comes from one 1024 × 1024 PNG; replace Assets/AppIcon.png to change it.
@@ -65,6 +79,12 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>SUFeedURL</key><string>https://sagebar.io/appcast.xml</string>
+<key>SUEnableAutomaticChecks</key><true/>
+<key>SUScheduledCheckInterval</key><integer>86400</integer>
+<key>SUAllowsAutomaticUpdates</key><false/>
+<key>SUAutomaticallyUpdate</key><false/>
+${public_key_entry}
 </dict></plist>
 PLIST
 
@@ -73,6 +93,26 @@ sign_flags=(--force --options runtime --sign "$identity")
 if [[ "$identity" == "Developer ID Application"* ]]; then
     sign_flags+=(--timestamp)
 fi
-codesign "${sign_flags[@]}" "$app"
+# Sign Sparkle's helpers one by one, inside out, as Sparkle documents; --deep signing would lose their entitlements.
+codesign "${sign_flags[@]}" "$sparkle/Versions/B/XPCServices/Installer.xpc"
+codesign "${sign_flags[@]}" --preserve-metadata=entitlements "$sparkle/Versions/B/XPCServices/Downloader.xpc"
+codesign "${sign_flags[@]}" "$sparkle/Versions/B/Autoupdate"
+codesign "${sign_flags[@]}" "$sparkle/Versions/B/Updater.app"
+codesign "${sign_flags[@]}" "$sparkle"
+# Library validation only loads frameworks signed by the app's team, and ad-hoc signatures have none, so ad-hoc builds
+# turn it off to load Sparkle. Builds signed with a certificate keep it, along with the hardened runtime.
+app_sign_flags=("${sign_flags[@]}")
+if [[ "$identity" == "-" ]]; then
+    entitlements="build/ad-hoc.entitlements"
+    cat > "$entitlements" <<ENTITLEMENTS
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>com.apple.security.cs.disable-library-validation</key><true/>
+</dict></plist>
+ENTITLEMENTS
+    app_sign_flags+=(--entitlements "$entitlements")
+fi
+codesign "${app_sign_flags[@]}" "$app"
 codesign --verify --deep --strict "$app"
 printf 'Built %s %s (%s)\n' "$app" "$version" "$build_number"
