@@ -47,7 +47,8 @@ final class AppUpdater: NSObject, ObservableObject {
 }
 
 extension AppUpdater: SPUUpdaterDelegate {
-    /// Sends no system profile. SageBar also never sets `sendsSystemProfile` or adds feed parameters.
+    /// Sends no system profile. SageBar also leaves Sparkle's profile setting alone and adds no feed parameters;
+    /// Tests/SageBarCoreTests/UpdatePrivacyTests.swift guards all three.
     func allowedSystemProfileKeys(for updater: SPUUpdater) -> [String]? {
         []
     }
