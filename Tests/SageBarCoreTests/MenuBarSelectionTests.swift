@@ -5,14 +5,14 @@ final class MenuBarSelectionTests: XCTestCase {
     private let everyProvider = Set(Provider.allCases)
 
     func testWithoutASavedChoiceEveryEnabledProviderIsIncluded() {
-        XCTAssertEqual(MenuBarSelection(saved: nil, enabled: everyProvider).providers, [.claude, .codex, .grok])
+        XCTAssertEqual(MenuBarSelection(saved: nil, enabled: everyProvider).providers, [.claude, .codex, .grok, .antigravity])
         XCTAssertEqual(MenuBarSelection(saved: nil, enabled: [.grok, .codex]).providers, [.codex, .grok])
     }
 
     func testSavedChoiceSurvivesARoundTripInProviderOrder() {
         var selection = MenuBarSelection(saved: nil, enabled: everyProvider)
         selection.exclude(.codex)
-        XCTAssertEqual(selection.savedValue, ["claude", "grok"])
+        XCTAssertEqual(selection.savedValue, ["claude", "grok", "antigravity"])
         XCTAssertEqual(MenuBarSelection(saved: selection.savedValue, enabled: everyProvider), selection)
         XCTAssertEqual(MenuBarSelection(saved: ["grok", "claude"], enabled: everyProvider).providers, [.claude, .grok])
     }
@@ -24,6 +24,11 @@ final class MenuBarSelectionTests: XCTestCase {
     func testSavedChoiceWithNothingEnabledFallsBackToFirstEnabledProvider() {
         XCTAssertEqual(MenuBarSelection(saved: ["claude"], enabled: [.grok, .codex]).providers, [.codex])
         XCTAssertEqual(MenuBarSelection(saved: [], enabled: everyProvider).providers, [.claude])
+    }
+
+    func testChoicesSavedBeforeAntigravityExistedStayUnchanged() {
+        XCTAssertEqual(MenuBarSelection(saved: ["claude", "grok"], enabled: [.claude, .codex, .grok]).providers, [.claude, .grok])
+        XCTAssertEqual(MenuBarSelection(saved: ["claude"], enabled: everyProvider).providers, [.claude])
     }
 
     func testExcludedProviderCanBeIncludedAgain() {

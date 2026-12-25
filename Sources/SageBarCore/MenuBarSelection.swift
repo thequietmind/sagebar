@@ -1,3 +1,12 @@
+extension Provider {
+    /// The limit that stands for this provider in the menu bar: the first in dropdown order, or for Antigravity,
+    /// whose separate pools have no primary one, the first of the most used.
+    public func menuBarLimit(in limits: [UsageLimit]) -> UsageLimit? {
+        guard self == .antigravity, let highest = limits.map(\.usedPercent).max() else { return limits.first }
+        return limits.first { $0.usedPercent == highest }
+    }
+}
+
 /// Which enabled providers take menu bar space. Holds at least one while any provider is enabled.
 public struct MenuBarSelection: Equatable, Sendable {
     private var selected: Set<Provider>

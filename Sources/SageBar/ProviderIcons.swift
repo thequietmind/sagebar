@@ -6,12 +6,14 @@ enum ProviderIcons {
     static let claude = load("Claude", inset: 3)
     static let codex = load("Codex")
     static let grok = load("Grok")
+    static let antigravity = load("Antigravity")
 
     static func image(for provider: Provider) -> NSImage {
         switch provider {
         case .claude: claude
         case .codex: codex
         case .grok: grok
+        case .antigravity: antigravity
         }
     }
 
@@ -39,6 +41,8 @@ struct MenuBarReading {
     /// How close the limit is to running out, for colored bars; nil when the reading is unavailable.
     let severity: UsageSeverity?
     let reset: String?
+    /// Names the limit behind the reading when it isn’t always the provider’s first; nil otherwise.
+    let limitTitle: String?
 }
 
 /// One provider's content after its icon: a fixed width and a drawing routine given the left edge.

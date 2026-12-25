@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Provider: String, CaseIterable, Codable, Sendable, Identifiable {
-    case claude, codex, grok
+    case claude, codex, grok, antigravity
     public var id: String { rawValue }
     public var name: String { rawValue.capitalized }
 }

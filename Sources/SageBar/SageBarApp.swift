@@ -95,7 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         button.toolTip = readings.map { reading in
             let usage = reading.value == "—" ? "unavailable" : "\(reading.value) \(metric)"
             let reset = reading.reset.map { " · reset \($0)" } ?? ""
-            return "\(reading.provider.name): \(usage)\(reset)"
+            let limit = reading.limitTitle.map { " · \($0)" } ?? ""
+            return "\(reading.provider.name)\(limit): \(usage)\(reset)"
         }.joined(separator: "\n")
         button.setAccessibilityLabel("SageBar usage")
         button.setAccessibilityValue(button.toolTip)

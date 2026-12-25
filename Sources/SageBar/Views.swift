@@ -11,23 +11,31 @@ private var headerSymbol: String {
 }
 
 extension Provider {
-    /// Grok's Usage view is a tab inside grok.com's Settings dialog with no address of its own.
-    var usageURL: URL {
+    /// Grok's Usage view is a tab inside grok.com's Settings dialog with no address of its own, and Antigravity
+    /// has no known usage page.
+    var usageURL: URL? {
         switch self {
         case .claude: URL(string: "https://claude.ai/settings/usage")!
         case .codex: URL(string: "https://chatgpt.com/codex/settings/usage")!
         case .grok: URL(string: "https://grok.com/")!
+        case .antigravity: nil
         }
     }
 
     /// Providers connected by pasting a website session into Settings, rather than through an installed CLI.
-    var usesPastedSession: Bool { self != .codex }
+    var usesPastedSession: Bool {
+        switch self {
+        case .claude, .grok: true
+        case .codex, .antigravity: false
+        }
+    }
 
     var introduction: String {
         switch self {
         case .claude: "A little clarity for your Claude limits."
         case .codex: "Your Codex limits, without another login."
         case .grok: "Your weekly Grok pool, at a glance."
+        case .antigravity: "Your Antigravity limits, through its CLI."
         }
     }
 }
@@ -179,11 +187,13 @@ private struct ProviderCard: View {
                     }
                     .help("Read \(fetchedAt.formatted(date: .omitted, time: .shortened))")
                 }
-                Button { NSWorkspace.shared.open(provider.usageURL) } label: {
-                    Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .medium))
+                if let usageURL = provider.usageURL {
+                    Button { NSWorkspace.shared.open(usageURL) } label: {
+                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .medium))
+                    }
+                    .buttonStyle(.plain).foregroundStyle(.secondary)
+                    .help("Open \(provider.name) usage").accessibilityLabel("Open \(provider.name) usage page")
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
-                .help("Open \(provider.name) usage").accessibilityLabel("Open \(provider.name) usage page")
             }
 
             if state.snapshot != nil, !limits.isEmpty {
@@ -200,7 +210,7 @@ private struct ProviderCard: View {
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if provider.usesPastedSession {
                         Button("Connect \(provider.name)", action: connect).controlSize(.small)
-                    } else {
+                    } else if provider == .codex {
                         Button("Open Codex") { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications/Codex.app")) }
                             .controlSize(.small)
                     }
@@ -282,7 +292,7 @@ private struct ProviderMark: View {
                                                   Color(red: 135 / 255, green: 160 / 255, blue: 249 / 255),
                                                   Color(red: 63 / 255, green: 71 / 255, blue: 247 / 255)],
                                          startPoint: .top, endPoint: .bottom))
-        case .grok:
+        case .grok, .antigravity:
             AnyShapeStyle(.primary)
         }
     }
@@ -445,6 +455,12 @@ struct PreferencesView: View {
                 SessionFields(provider: .grok, store: store,
                               instructions: "In your browser’s developer tools, open any grok.com request and copy its whole cookie request header, every name=value pair, not a single cookie. SageBar saves it in your Mac’s Keychain.",
                               placeholder: "Cookie header")
+            }
+            Section("Antigravity") {
+                Text("Uses the Antigravity CLI’s existing sign-in to read your limits. To sign in, run agy in Terminal.")
+                    .font(.callout).foregroundStyle(.secondary)
+                Button("Refresh Antigravity") { store.refresh(.antigravity) }
+                    .disabled(!store.enabledProviders.contains(.antigravity) || store.state(.antigravity).refreshing)
             }
             UpdatesSection(updater: updater)
             if let notice = store.notice {

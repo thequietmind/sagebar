@@ -19,7 +19,7 @@ enum MenuBarStyle: String, CaseIterable, Identifiable {
 
 @MainActor
 final class UsageStore: ObservableObject {
-    /// Grok is opt-in; Claude and Codex start enabled.
+    /// Grok and Antigravity are opt-in; Claude and Codex start enabled.
     static let defaultProviders: Set<Provider> = [.claude, .codex]
     @Published var states = Dictionary(uniqueKeysWithValues: Provider.allCases.map { ($0, ProviderState()) })
     @Published var notice: String?
@@ -79,6 +79,12 @@ final class UsageStore: ObservableObject {
             ]), connected: true)
             states[.grok] = ProviderState(snapshot: UsageSnapshot(limits: [
                 UsageLimit(id: "credits", title: "Weekly", usedPercent: 93, resetsAt: now.addingTimeInterval(190000))
+            ]), connected: true)
+            states[.antigravity] = ProviderState(snapshot: UsageSnapshot(limits: [
+                UsageLimit(id: "gemini-5h", title: "Gemini 5-hour", usedPercent: 18, resetsAt: now.addingTimeInterval(11000)),
+                UsageLimit(id: "gemini-weekly", title: "Gemini weekly", usedPercent: 47, resetsAt: now.addingTimeInterval(400000)),
+                UsageLimit(id: "3p-5h", title: "Claude/GPT 5-hour", usedPercent: 0, resetsAt: nil),
+                UsageLimit(id: "3p-weekly", title: "Claude/GPT weekly", usedPercent: 12, resetsAt: now.addingTimeInterval(350000))
             ]), connected: true)
         }
     }
@@ -153,6 +159,8 @@ final class UsageStore: ObservableObject {
             return try await ClaudeClient().fetch(cookie: savedSession(.claude))
         case .grok:
             return try await GrokClient().fetch(cookie: savedSession(.grok))
+        case .antigravity:
+            return try await Task.detached(priority: .utility) { try AntigravityClient.fetch() }.value
         }
     }
 
@@ -197,13 +205,14 @@ final class UsageStore: ObservableObject {
     func menuBarReadings(countdown: Bool) -> [MenuBarReading] {
         menuBarSelection.providers.map { provider in
             guard let limit = currentLimit(for: provider) else {
-                return MenuBarReading(provider: provider, value: "—", fraction: nil, severity: nil, reset: nil)
+                return MenuBarReading(provider: provider, value: "—", fraction: nil, severity: nil, reset: nil, limitTitle: nil)
             }
             let value = showRemaining ? limit.remainingPercent : limit.roundedPercent
             let fraction = showRemaining ? 1 - limit.fraction : limit.fraction
             let reset = countdown ? UsageParser.compactResetDescription(limit.resetsAt) : nil
             return MenuBarReading(provider: provider, value: "\(value)%", fraction: fraction,
-                                  severity: limit.severity, reset: reset)
+                                  severity: limit.severity, reset: reset,
+                                  limitTitle: provider == .antigravity ? limit.title : nil)
         }
     }
 
@@ -211,7 +220,7 @@ final class UsageStore: ObservableObject {
         let state = state(provider)
         guard state.error == nil, let snapshot = state.snapshot,
               Date().timeIntervalSince(snapshot.fetchedAt) < Double(refreshMinutes * 60 + 60) else { return nil }
-        return limits(for: provider).first
+        return provider.menuBarLimit(in: limits(for: provider))
     }
 
     private func persist(_ value: Any, _ key: String) {

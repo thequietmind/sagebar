@@ -74,6 +74,35 @@ final class AntigravityTests: XCTestCase {
         XCTAssertEqual(Set(errors.compactMap(\.errorDescription)).count, errors.count)
     }
 
+    func testMenuBarShowsTheMostUsedAntigravityLimit() throws {
+        let limits = try UsageParser.antigravity(sample).limits
+        XCTAssertEqual(Provider.antigravity.menuBarLimit(in: limits)?.title, "Gemini weekly")
+        XCTAssertNil(Provider.antigravity.menuBarLimit(in: []))
+    }
+
+    func testMenuBarComparesUnroundedPercentages() {
+        let limits = [limit("first", 74.6), limit("second", 75.4), limit("third", 75.3)]
+        XCTAssertEqual(Provider.antigravity.menuBarLimit(in: limits)?.id, "second")
+    }
+
+    func testMenuBarTiesGoToTheFirstLimitInDropdownOrder() {
+        let limits = [limit("first", 10), limit("second", 60), limit("third", 60)]
+        XCTAssertEqual(Provider.antigravity.menuBarLimit(in: limits)?.id, "second")
+        XCTAssertEqual(Provider.antigravity.menuBarLimit(in: [limit("first", 0), limit("second", 0)])?.id, "first")
+    }
+
+    func testMenuBarKeepsTheFirstLimitForOtherProviders() {
+        let limits = [limit("first", 10), limit("second", 60)]
+        for provider in [Provider.claude, .codex, .grok] {
+            XCTAssertEqual(provider.menuBarLimit(in: limits)?.id, "first", provider.name)
+            XCTAssertNil(provider.menuBarLimit(in: []), provider.name)
+        }
+    }
+
+    private func limit(_ id: String, _ usedPercent: Double) -> UsageLimit {
+        UsageLimit(id: id, title: id, usedPercent: usedPercent, resetsAt: nil)
+    }
+
     private let sample = Data(#"""
     {"status":"SUCCESS","response":"Usage text","command":{"name":"usage","data":{"groups":[
       {"name":"Gemini Models","buckets":[
