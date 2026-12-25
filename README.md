@@ -84,7 +84,7 @@ pool, not separate limits.
 Antigravity is off by default too. Install its CLI, `agy`, and sign in there, then turn Antigravity on in
 Settings. SageBar runs `agy usage --json` with that existing sign-in, so there’s no session to paste. It uses
 the first `agy` it finds in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`, in that order. Each
-read takes several seconds and stops after 25.
+read takes several seconds and stops after 25, with the CLI’s log file turned off so reads don’t pile up logs.
 
 Saving a Claude or Grok session turns that provider on. Disconnect removes the saved session, and an
 expired session needs to be replaced in Settings. Claude’s and Grok’s web usage endpoints are undocumented

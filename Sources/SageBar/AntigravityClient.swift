@@ -25,7 +25,8 @@ enum AntigravityClient {
         let output = Pipe()
         defer { try? output.fileHandleForReading.close() }
         process.executableURL = executable
-        process.arguments = ["usage", "--json"]
+        // Otherwise every run leaves a new log file in the CLI's data folder, which it doesn't clean up.
+        process.arguments = ["--log-file", "/dev/null", "usage", "--json"]
         process.currentDirectoryURL = FileManager.default.temporaryDirectory
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
