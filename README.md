@@ -24,14 +24,15 @@ Free, open source, and native. No account or analytics.
 
 ---
 
-SageBar keeps your AI plan limits in view. Each provider’s logo sits in the menu bar beside how much of its
-current window you’ve used, and the dropdown shows every limit with its reset time when the provider reports
-one.
+SageBar keeps your AI plan limits in view. The menu bar shows the logo of each provider you choose beside how
+much of its current window you’ve used, and the compact dropdown shows every limit with its reset time when
+the provider reports one.
 
 ## Features
 
 - Claude session and weekly limits (or monthly spend for usage-billed accounts), Codex limits, and Grok’s weekly pool side by side
 - Percentages or compact fill bars in the menu bar, optionally colored by usage
+- Your choice of which providers take menu bar space, with the rest still in the dropdown
 - Optional reset countdowns, such as `3d4h`
 - Used or remaining capacity, whichever you prefer to watch
 - A dropdown that pops out into a standalone window
@@ -86,21 +87,32 @@ and may change without notice.
 
 ## Reading the display
 
-The menu bar shows each provider’s logo beside its percentage. Percentages mean **used** by default;
+The menu bar shows each chosen provider’s logo beside its percentage. Percentages mean **used** by default;
 Settings can switch to remaining capacity. **Menu bar shows** can swap each percentage for a small fill bar
 that follows the same used or remaining choice; the tooltip keeps the exact numbers. Bars are monochrome by
 default; **Color bars by usage** fills them green below 70% used, yellow from 70%, and red from 90%, even
-when showing remaining capacity. Choose which of Claude, Codex, and Grok appear in Settings. Disabled
-providers disappear from the menu bar and dropdown and stop refreshing, but keep their saved connections.
-At least one stays enabled.
+when showing remaining capacity.
+
+Choose which of Claude, Codex, and Grok to enable in Settings → Providers. Disabled providers disappear from
+the menu bar and dropdown and stop refreshing, but keep their saved connections. At least one stays enabled.
+
+Settings → **Show in menu bar** picks which enabled providers take menu bar space. The ones you leave out stay
+in the dropdown and keep refreshing, and the menu bar tooltip covers only the ones you picked. Every enabled
+provider starts out included, and enabling a provider includes it again. At least one stays in the menu bar:
+if you disable the only one there, the first remaining enabled provider takes its place.
 
 Turn on **Show reset countdowns** to add a reset icon and compact time such as `3d4h` after each
 percentage. With bars, the time sits beneath each bar instead, keeping the menu bar narrow. Countdowns are
 off by default, use the same usage window as the percentage, and show `due` when a fresh reading is needed.
 
-Each provider’s primary window appears in the menu bar. The dropdown names its actual duration (Codex’s
+Each chosen provider’s primary window appears in the menu bar. The dropdown names its actual duration (Codex’s
 primary window is not always five hours) and shows any additional limits. Claude’s Fable weekly limit stays
 hidden unless **Show Fable weekly limit** is on in Settings.
+
+Each limit in the dropdown takes two lines: its name, reset time, and percentage, then a meter. A limit with
+no reset time says `Not used yet` at 0% used and `Reset time unavailable` otherwise. Hover over a reset time
+for the exact date, or over `Live` or `Last known` for when SageBar last read that provider. When the cards
+don’t fit the height of your screen, they scroll while the header and footer stay in place.
 
 The window button beside Settings in the dropdown opens the same dashboard in a standalone window that stays
 open while you work; SageBar remembers where you put it. Once popped out, clicking the menu bar item shows
@@ -173,9 +185,9 @@ demo readings, at 2× (menu bar labels at 3×), for this README and the website.
 window when macOS doesn’t let SageBar take focus. Copy `popup-light.png` and `popup-dark.png` to
 `.github/assets/screenshot-light.png` and `screenshot-dark.png` after changing the dropdown.
 
-Core parser tests cover both Claude response formats, Codex window durations, monthly credits,
-restrictions, Grok credit periods and legacy billing, empty responses, reset boundaries, and session header
-validation. Update tests cover when the updater may start and how long the dashboard reminder stays, and
+`MenuBarSelectionTests` covers which providers the menu bar shows. Core parser tests cover both Claude response formats, Codex window durations, monthly credits,
+restrictions, Grok credit periods and legacy billing, empty responses, reset boundaries, missing reset times,
+and session header validation. Update tests cover when the updater may start and how long the dashboard reminder stays, and
 `UpdatePrivacyTests` checks the sources and `Scripts/build-app.sh` so SageBar can’t send a system profile or
 add feed parameters.
 
