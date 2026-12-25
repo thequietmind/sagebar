@@ -40,6 +40,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var item: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var dashboardWindow: NSWindow?
+    private var popoverDashboard: NSHostingController<DashboardView>?
+    private var windowDashboard: NSHostingController<DashboardView>?
+    /// Room for the popover’s arrow and border, plus a gap above the bottom of the screen.
+    private static let popoverChromeHeight: CGFloat = 32
     /// After a pop-out, menu bar clicks show and hide the standalone window instead of the popup,
     /// until the window's close button ends standalone mode.
     private var standalone = false
@@ -62,12 +66,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             }
         }
         popover.behavior = .transient
-        popover.contentViewController = NSHostingController(rootView: DashboardView(
+        let dashboard = NSHostingController(rootView: DashboardView(
             store: store,
             openSettings: { [weak self] in self?.showSettings() },
             popOut: { [weak self] in self?.showDashboardWindow() },
             updater: updater
         ))
+        popoverDashboard = dashboard
+        popover.contentViewController = dashboard
+        fitPopoverToScreen()
         subscription = store.objectWillChange.sink { [weak self] _ in
             Task { @MainActor in self?.updateStatus() }
         }
@@ -101,8 +108,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
         if popover.isShown { popover.performClose(nil); return }
+        fitPopoverToScreen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        fitPopoverToScreen()
+        fitDashboardWindowToScreen()
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === dashboardWindow else { return }
+        fitDashboardWindowToScreen()
+    }
+
+    /// The window grows downward as cards are added, so lift it when that pushes the footer off screen.
+    func windowDidResize(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === dashboardWindow,
+              let visibleFrame = window.screen?.visibleFrame, window.frame.minY < visibleFrame.minY else { return }
+        window.setFrameOrigin(NSPoint(x: window.frame.minX, y: visibleFrame.minY))
+    }
+
+    private func fitPopoverToScreen() {
+        guard let screen = item?.button?.window?.screen ?? NSScreen.main else { return }
+        popoverDashboard?.rootView.maxHeight = screen.visibleFrame.height - Self.popoverChromeHeight
+    }
+
+    private func fitDashboardWindowToScreen() {
+        guard let window = dashboardWindow, let screen = window.screen ?? NSScreen.main else { return }
+        windowDashboard?.rootView.maxHeight = window.contentRect(forFrameRect: screen.visibleFrame).height
     }
 
     private func showSettings() {
@@ -143,10 +178,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.delegate = self
+            windowDashboard = controller
+            dashboardWindow = window
+            fitDashboardWindowToScreen()
+            window.layoutIfNeeded()
             window.center()
             window.setFrameAutosaveName("SageBarDashboard")
-            dashboardWindow = window
         }
+        fitDashboardWindowToScreen()
         standalone = true
         dashboardWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
