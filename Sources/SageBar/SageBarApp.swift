@@ -11,11 +11,11 @@ struct SageBarApplication {
             return
         }
         if CommandLine.arguments.contains("--check-codex") {
-            do {
-                let snapshot = try CodexClient.fetch()
-                for limit in snapshot.limits { print("\(limit.title): \(limit.roundedPercent)% used; \(UsageParser.resetDescription(limit.resetsAt))") }
-                if let note = snapshot.note { print(note) }
-            } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
+            printLimits(from: CodexClient.fetch) { UsageParser.resetDescription($0.resetsAt) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-antigravity") {
+            printLimits(from: AntigravityClient.fetch) { $0.resetDescription() }
             return
         }
         let application = NSApplication.shared
@@ -24,6 +24,14 @@ struct SageBarApplication {
         application.setActivationPolicy(.accessory)
         application.run()
         withExtendedLifetime(delegate) {}
+    }
+
+    private static func printLimits(from fetch: () throws -> UsageSnapshot, describingReset: (UsageLimit) -> String) {
+        do {
+            let snapshot = try fetch()
+            for limit in snapshot.limits { print("\(limit.title): \(limit.roundedPercent)% used; \(describingReset(limit))") }
+            if let note = snapshot.note { print(note) }
+        } catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }
     }
 
     private static func argument(after flag: String) -> String? {
