@@ -191,6 +191,18 @@ final class UsageTests: XCTestCase {
         XCTAssertEqual(UsageParser.resetDescription(nil, now: now), "Reset time unavailable")
     }
 
+    func testMissingResetTimeReadsNotUsedYetOnlyAtDisplayedZero() {
+        let now = Date(timeIntervalSince1970: 10000)
+        let description = { (percent: Double, resetsAt: Date?) in
+            UsageLimit(id: "test", title: "Test", usedPercent: percent, resetsAt: resetsAt).resetDescription(now: now)
+        }
+        XCTAssertEqual(description(0, nil), "Not used yet")
+        XCTAssertEqual(description(0.4, nil), "Not used yet")
+        XCTAssertEqual(description(0.5, nil), "Reset time unavailable")
+        XCTAssertEqual(description(21, nil), "Reset time unavailable")
+        XCTAssertEqual(description(0, now.addingTimeInterval(3660)), "Resets in 1h 1m")
+    }
+
     func testCompactResetCountdownBoundaries() {
         let now = Date(timeIntervalSince1970: 10000)
         XCTAssertNil(UsageParser.compactResetDescription(nil, now: now))

@@ -29,6 +29,11 @@ public struct UsageLimit: Codable, Equatable, Sendable, Identifiable {
     public var remainingPercent: Int { max(0, 100 - roundedPercent) }
     /// Based on the displayed used percentage, whether the menu bar shows used or remaining.
     public var severity: UsageSeverity { roundedPercent >= 90 ? .critical : roundedPercent >= 70 ? .warning : .normal }
+    /// A missing reset time at a displayed 0% used means the window hasn’t started, not that the time is unknown.
+    public func resetDescription(now: Date = Date()) -> String {
+        if resetsAt == nil, roundedPercent == 0 { return "Not used yet" }
+        return UsageParser.resetDescription(resetsAt, now: now)
+    }
     /// Claude's model-scoped weekly limit for Fable, which is hidden unless enabled in Settings.
     public var isFable: Bool { id.lowercased().hasPrefix("weekly_scoped.fable") }
 }
