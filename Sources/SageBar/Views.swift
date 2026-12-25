@@ -38,54 +38,87 @@ struct DashboardView: View {
     /// Opens the dashboard in its own window; nil when this view already is that window.
     var popOut: (() -> Void)?
     var updater = AppUpdater()
+    /// The tallest the dashboard may be on its screen, past which its cards scroll. Nil lays every card out in
+    /// full without a scroll view, which ImageRenderer can't draw.
+    var maxHeight: CGFloat?
+
+    private let margin: CGFloat = 14
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: headerSymbol)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(sage)
-                Text("SageBar").font(.system(size: 14, weight: .semibold))
-                Spacer()
-                Button(action: store.refreshAll) { Image(systemName: "arrow.clockwise") }
-                    .disabled(store.states.values.contains { $0.refreshing })
-                    .help("Refresh enabled providers").accessibilityLabel("Refresh usage")
-                if let popOut {
-                    Button(action: popOut) { Image(systemName: "macwindow.on.rectangle") }
-                        .help("Open in a window").accessibilityLabel("Open SageBar in a window")
+        HeightCap(maxHeight: maxHeight ?? .infinity) {
+            VStack(spacing: 10) {
+                header.padding(.horizontal, margin + 3)
+                UpdateReminderRow(updater: updater).padding(.horizontal, margin)
+                if maxHeight == nil {
+                    cards
+                } else {
+                    ScrollView { cards }.scrollBounceBehavior(.basedOnSize)
                 }
-                Button(action: openSettings) { Image(systemName: "gearshape") }
-                    .help("Settings").accessibilityLabel("Open settings")
+                footer.padding(.horizontal, margin + 4)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 3)
-
-            UpdateReminderRow(updater: updater)
-
-            TimelineView(.periodic(from: .now, by: 30)) { context in
-                VStack(spacing: 12) {
-                    ForEach(store.visibleProviders) { provider in
-                        ProviderCard(provider: provider, state: store.state(provider), limits: store.limits(for: provider),
-                                     remaining: store.showRemaining, now: context.date,
-                                     refreshMinutes: store.refreshMinutes, connect: openSettings)
-                    }
-                }
-            }
-
-            HStack {
-                Image(systemName: "clock").font(.system(size: 10))
-                Text("Every \(store.refreshMinutes) min").font(.system(size: 11))
-                Spacer()
-                Button("Quit") { NSApp.terminate(nil) }
-                    .buttonStyle(.plain).font(.system(size: 11))
-                    .keyboardShortcut("q")
-            }
-            .foregroundStyle(.secondary)
-            .padding(.horizontal, 4)
+            .padding(.vertical, margin)
+            .frame(width: 380)
         }
-        .padding(18)
-        .frame(width: 380)
         .background(Color(nsColor: .windowBackgroundColor))
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Image(systemName: headerSymbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(sage)
+            Text("SageBar").font(.system(size: 14, weight: .semibold))
+            Spacer()
+            Button(action: store.refreshAll) { Image(systemName: "arrow.clockwise") }
+                .disabled(store.states.values.contains { $0.refreshing })
+                .help("Refresh enabled providers").accessibilityLabel("Refresh usage")
+            if let popOut {
+                Button(action: popOut) { Image(systemName: "macwindow.on.rectangle") }
+                    .help("Open in a window").accessibilityLabel("Open SageBar in a window")
+            }
+            Button(action: openSettings) { Image(systemName: "gearshape") }
+                .help("Settings").accessibilityLabel("Open settings")
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var cards: some View {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            VStack(spacing: 10) {
+                ForEach(store.visibleProviders) { provider in
+                    ProviderCard(provider: provider, state: store.state(provider), limits: store.limits(for: provider),
+                                 remaining: store.showRemaining, now: context.date,
+                                 refreshMinutes: store.refreshMinutes, connect: openSettings)
+                }
+            }
+        }
+        .padding(.horizontal, margin)
+    }
+
+    private var footer: some View {
+        HStack {
+            Image(systemName: "clock").font(.system(size: 10))
+            Text("Every \(store.refreshMinutes) min").font(.system(size: 11))
+            Spacer()
+            Button("Quit") { NSApp.terminate(nil) }
+                .buttonStyle(.plain).font(.system(size: 11))
+                .keyboardShortcut("q")
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Sizes its one subview to its ideal height up to `maxHeight`, so a scroll view inside shrinks only on overflow.
+private struct HeightCap: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let ideal = subviews.first?.sizeThatFits(.unspecified) ?? .zero
+        return CGSize(width: ideal.width, height: min(ideal.height.rounded(.up), maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 
@@ -106,7 +139,7 @@ private struct UpdateReminderRow: View {
                         .font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.vertical, 8)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)))
                 .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -132,16 +165,19 @@ private struct ProviderCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 ProviderMark(provider: provider)
                 Text(provider.name).font(.system(size: 14, weight: .semibold))
                 Spacer()
                 if state.refreshing {
                     ProgressView().controlSize(.mini).accessibilityLabel("Refreshing \(provider.name)")
-                } else if state.snapshot != nil {
-                    Circle().fill(stale ? Color.orange : sage).frame(width: 5, height: 5)
-                    Text(stale ? "Last known" : "Live").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                } else if let fetchedAt = state.snapshot?.fetchedAt {
+                    HStack(spacing: 6) {
+                        Circle().fill(stale ? Color.orange : sage).frame(width: 5, height: 5)
+                        Text(stale ? "Last known" : "Live").font(.system(size: 10, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    .help("Read \(fetchedAt.formatted(date: .omitted, time: .shortened))")
                 }
                 Button { NSWorkspace.shared.open(provider.usageURL) } label: {
                     Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .medium))
@@ -150,40 +186,16 @@ private struct ProviderCard: View {
                 .help("Open \(provider.name) usage").accessibilityLabel("Open \(provider.name) usage page")
             }
 
-            if state.snapshot != nil, let first = limits.first {
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(remaining ? first.remainingPercent : first.roundedPercent)%")
-                            .font(.system(size: 13, weight: .semibold)).monospacedDigit()
-                        Text(remaining ? "left" : "used")
-                            .font(.system(size: 13)).foregroundStyle(.secondary)
-                        Spacer()
-                        Text(first.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                    }
-                    Meter(limit: first, remaining: remaining)
-                    resetText(first)
+            if state.snapshot != nil, !limits.isEmpty {
+                VStack(spacing: 6) {
+                    ForEach(limits) { LimitRow(limit: $0, remaining: remaining, now: now) }
                 }
                 .opacity(stale ? 0.65 : 1)
-
-                ForEach(limits.dropFirst()) { limit in
-                    Divider().opacity(0.5)
-                    VStack(spacing: 7) {
-                        HStack {
-                            Text(limit.title).font(.system(size: 11, weight: .medium))
-                            Spacer()
-                            Text("\(remaining ? limit.remainingPercent : limit.roundedPercent)% \(remaining ? "left" : "used")")
-                                .font(.system(size: 11, weight: .semibold)).monospacedDigit()
-                        }
-                        Meter(limit: limit, remaining: remaining)
-                        HStack { resetText(limit); Spacer() }
-                    }
-                    .opacity(stale ? 0.65 : 1)
-                }
             } else if state.refreshing {
                 Text("Reading your usage…").font(.system(size: 12)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             } else if state.snapshot == nil {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     Text(provider.introduction)
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if provider.usesPastedSession {
@@ -193,7 +205,6 @@ private struct ProviderCard: View {
                             .controlSize(.small)
                     }
                 }
-                .padding(.vertical, 3)
             }
 
             if let note = state.snapshot?.note {
@@ -204,21 +215,39 @@ private struct ProviderCard: View {
                 Label(error, systemImage: "exclamationmark.circle")
                     .font(.system(size: 11)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
-            if let fetchedAt = state.snapshot?.fetchedAt {
-                Text("Read \(fetchedAt.formatted(date: .omitted, time: .shortened))")
-                    .font(.system(size: 10)).foregroundStyle(.tertiary)
-            }
         }
-        .padding(16)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(.primary.opacity(0.06)))
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.06)))
     }
+}
 
-    private func resetText(_ limit: UsageLimit) -> some View {
-        Label(UsageParser.resetDescription(limit.resetsAt, now: now), systemImage: "arrow.counterclockwise")
-            .font(.system(size: 10)).foregroundStyle(.secondary)
-            .help(limit.resetsAt?.formatted(date: .complete, time: .shortened) ?? "Reset time unavailable")
+/// One limit's title, reset time, and percentage above its meter. Only the reset time gives up space.
+private struct LimitRow: View {
+    let limit: UsageLimit
+    let remaining: Bool
+    let now: Date
+
+    var body: some View {
+        let reset = limit.resetDescription(now: now)
+        VStack(spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(limit.title).font(.system(size: 12, weight: .medium))
+                    .layoutPriority(1)
+                Text(reset).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .truncationMode(.tail)
+                    .help(limit.resetsAt?.formatted(date: .complete, time: .shortened) ?? reset)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(remaining ? limit.remainingPercent : limit.roundedPercent)% \(remaining ? "left" : "used")")
+                    .font(.system(size: 12, weight: .semibold)).monospacedDigit()
+                    .layoutPriority(2)
+            }
+            .lineLimit(1)
+            Meter(limit: limit, remaining: remaining)
+        }
+        .padding(.vertical, 2)
     }
 }
 
