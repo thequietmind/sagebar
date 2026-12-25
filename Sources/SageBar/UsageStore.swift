@@ -24,6 +24,9 @@ final class UsageStore: ObservableObject {
     @Published var states = Dictionary(uniqueKeysWithValues: Provider.allCases.map { ($0, ProviderState()) })
     @Published var notice: String?
     @Published private(set) var enabledProviders: Set<Provider>
+    @Published private(set) var menuBarSelection: MenuBarSelection {
+        didSet { persist(menuBarSelection.savedValue, "menuBarProviders") }
+    }
     @Published var showResetCountdown: Bool {
         didSet { persist(showResetCountdown, "showResetCountdown") }
     }
@@ -54,7 +57,9 @@ final class UsageStore: ObservableObject {
         isDemo = demo
         let savedProviders = UserDefaults.standard.stringArray(forKey: "enabledProviders")
         let providers = savedProviders.map { Set($0.compactMap(Provider.init(rawValue:))) } ?? Self.defaultProviders
-        enabledProviders = providers.isEmpty ? Self.defaultProviders : providers
+        let enabled = providers.isEmpty ? Self.defaultProviders : providers
+        enabledProviders = enabled
+        menuBarSelection = MenuBarSelection(saved: UserDefaults.standard.stringArray(forKey: "menuBarProviders"), enabled: enabled)
         showResetCountdown = UserDefaults.standard.bool(forKey: "showResetCountdown")
         let savedMinutes = UserDefaults.standard.integer(forKey: "refreshMinutes")
         refreshMinutes = [1, 2, 5, 10, 15].contains(savedMinutes) ? savedMinutes : 5
@@ -101,14 +106,22 @@ final class UsageStore: ObservableObject {
         guard enabled != enabledProviders.contains(provider) else { return }
         if enabled {
             enabledProviders.insert(provider)
+            menuBarSelection.include(provider)
             refresh(provider)
         } else {
             guard enabledProviders.count > 1 else { return }
             enabledProviders.remove(provider)
+            menuBarSelection.providerDisabled(provider, remaining: enabledProviders)
             generations[provider, default: 0] += 1
             states[provider]?.refreshing = false
         }
         persist(visibleProviders.map(\.rawValue), "enabledProviders")
+    }
+
+    /// Only changes the menu bar; the provider's dropdown card and refreshes follow `enabledProviders`.
+    func setInMenuBar(_ included: Bool, for provider: Provider) {
+        guard enabledProviders.contains(provider) else { return }
+        if included { menuBarSelection.include(provider) } else { menuBarSelection.exclude(provider) }
     }
 
     func refreshAll() { for provider in visibleProviders { refresh(provider) } }
@@ -182,7 +195,7 @@ final class UsageStore: ObservableObject {
     func menuBarReadings() -> [MenuBarReading] { menuBarReadings(countdown: showResetCountdown) }
 
     func menuBarReadings(countdown: Bool) -> [MenuBarReading] {
-        visibleProviders.map { provider in
+        menuBarSelection.providers.map { provider in
             guard let limit = currentLimit(for: provider) else {
                 return MenuBarReading(provider: provider, value: "—", fraction: nil, severity: nil, reset: nil)
             }

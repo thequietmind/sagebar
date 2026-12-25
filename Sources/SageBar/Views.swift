@@ -328,6 +328,19 @@ private struct UpdatesSection: View {
     }
 }
 
+private struct ProviderLabel: View {
+    let provider: Provider
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(nsImage: ProviderIcons.image(for: provider))
+                .resizable().renderingMode(.template).scaledToFit()
+                .frame(width: 16, height: 16).accessibilityHidden(true)
+            Text(provider.name)
+        }
+    }
+}
+
 struct PreferencesView: View {
     @ObservedObject var store: UsageStore
     var updater = AppUpdater()
@@ -340,16 +353,25 @@ struct PreferencesView: View {
                         get: { store.enabledProviders.contains(provider) },
                         set: { store.setEnabled($0, for: provider) }
                     )) {
-                        HStack(spacing: 7) {
-                            Image(nsImage: ProviderIcons.image(for: provider))
-                                .resizable().renderingMode(.template).scaledToFit()
-                                .frame(width: 16, height: 16).accessibilityHidden(true)
-                            Text(provider.name)
-                        }
+                        ProviderLabel(provider: provider)
                     }
                     .disabled(store.enabledProviders.count == 1 && store.enabledProviders.contains(provider))
                 }
                 Text("Choose which providers appear and refresh. Keep at least one enabled.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Show in menu bar") {
+                ForEach(store.visibleProviders) { provider in
+                    Toggle(isOn: Binding(
+                        get: { store.menuBarSelection.contains(provider) },
+                        set: { store.setInMenuBar($0, for: provider) }
+                    )) {
+                        ProviderLabel(provider: provider)
+                    }
+                    .disabled(store.menuBarSelection.isLast(provider))
+                    .accessibilityLabel("Show \(provider.name) in menu bar")
+                }
+                Text("Providers left out stay in the dropdown and keep refreshing. Keep at least one in the menu bar.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Appearance") {

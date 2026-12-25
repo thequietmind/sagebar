@@ -48,10 +48,13 @@ enum Screenshots {
         print("Rendered screenshots in \(directory.path)")
     }
 
-    /// Demo readings with every provider shown and default display settings, whatever the saved preferences are.
+    /// Demo readings with every provider in the dropdown and menu bar, and default display settings, whatever the saved preferences are.
     private static func showcaseStore() -> UsageStore {
         let store = UsageStore(demo: true)
-        for provider in Provider.allCases { store.setEnabled(true, for: provider) }
+        for provider in Provider.allCases {
+            store.setEnabled(true, for: provider)
+            store.setInMenuBar(true, for: provider)
+        }
         store.menuBarStyle = .bar
         store.colorBars = true
         store.showRemaining = false
