@@ -57,6 +57,7 @@ public struct UsageSnapshot: Codable, Equatable, Sendable {
 public enum UsageError: Error, LocalizedError, Sendable {
     case notConnected, invalidCookie, invalidGrokCookie, invalidResponse, signInExpired, rateLimited, network
     case server(Int), codexMissing, codexUnavailable, codexTimedOut, keychain(Int32)
+    case antigravityMissing, antigravityUnavailable, antigravityTimedOut
 
     public var errorDescription: String? {
         switch self {
@@ -71,6 +72,9 @@ public enum UsageError: Error, LocalizedError, Sendable {
         case .codexMissing: "Install Codex CLI or Codex Desktop, then sign in."
         case .codexUnavailable: "Codex couldn't read your limits. Open Codex and check your sign-in."
         case .codexTimedOut: "Codex took too long to respond. Try refreshing."
+        case .antigravityMissing: "Install the Antigravity CLI (agy), then sign in."
+        case .antigravityUnavailable: "Antigravity couldn't read your limits. Run agy in Terminal and check your sign-in."
+        case .antigravityTimedOut: "Antigravity took too long to respond. Try refreshing."
         case .keychain: "Couldn't access the saved session in Keychain."
         }
     }
@@ -164,6 +168,33 @@ public enum UsageParser {
         let limit = UsageLimit(id: "credits", title: title, usedPercent: config.creditUsagePercent ?? 0,
                                resetsAt: isoDate(period.end ?? config.billingPeriodEnd))
         return UsageSnapshot(limits: [limit], fetchedAt: now)
+    }
+
+    /// Limits from `agy usage --json`. Any limit without a usable value fails the whole reading rather than being hidden.
+    public static func antigravity(_ data: Data, now: Date = Date()) throws -> UsageSnapshot {
+        guard let document = try? JSONDecoder().decode(AntigravityDocument.self, from: data),
+              document.status == "SUCCESS" else { throw UsageError.antigravityUnavailable }
+        let groupTitles = ["Gemini Models": "Gemini", "Claude and GPT models": "Claude/GPT"]
+        let groups = document.command.data.groups.enumerated()
+        let orderedGroups = groups.filter { groupTitles[$0.element.name] != nil } + groups.filter { groupTitles[$0.element.name] == nil }
+        let limits = orderedGroups.flatMap { groupIndex, group in
+            antigravityLimits(group.buckets, groupTitle: groupTitles[group.name] ?? group.name, groupIndex: groupIndex)
+        }
+        guard !limits.isEmpty else { throw UsageError.antigravityUnavailable }
+        return UsageSnapshot(limits: limits, fetchedAt: now)
+    }
+
+    /// Identifies limits by their position in the response, since names and windows could repeat.
+    private static func antigravityLimits(_ buckets: [AntigravityDocument.Bucket], groupTitle: String, groupIndex: Int) -> [UsageLimit] {
+        let windows = [(id: "5h", title: "5-hour"), (id: "weekly", title: "weekly")]
+        let ranked = buckets.enumerated().map { index, bucket in
+            (rank: windows.firstIndex { $0.id == bucket.window } ?? windows.count, index: index, bucket: bucket)
+        }
+        return ranked.sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }.map { rank, index, bucket in
+            let windowTitle = rank < windows.count ? windows[rank].title : bucket.name
+            return UsageLimit(id: "\(groupIndex).\(index)", title: "\(groupTitle) \(windowTitle)",
+                              usedPercent: (1 - bucket.remaining_fraction) * 100, resetsAt: isoDate(bucket.reset_time))
+        }
     }
 
     public static func resetDescription(_ date: Date?, now: Date = Date()) -> String {
@@ -277,6 +308,15 @@ private struct GrokDocument: Decodable {
         let billingPeriodEnd: String?
     }
     let config: Config?
+}
+
+private struct AntigravityDocument: Decodable {
+    struct Bucket: Decodable { let name: String; let window: String?; let remaining_fraction: Double; let reset_time: String? }
+    struct Group: Decodable { let name: String; let buckets: [Bucket] }
+    struct Usage: Decodable { let groups: [Group] }
+    struct Command: Decodable { let data: Usage }
+    let status: String
+    let command: Command
 }
 
 private struct CodexDocument: Decodable {
