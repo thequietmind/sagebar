@@ -16,6 +16,8 @@ to reproduce. You can expect an acknowledgement within a week.
   host are refused, and responses are neither logged nor written to disk.
 - Codex is read through the installed Codex CLI, which manages its own sign-in. SageBar never reads or
   copies Codex tokens.
+- Antigravity is read through the installed Antigravity CLI (`agy`), which manages its own sign-in. SageBar
+  never reads or stores its credentials, and doesn't log or save the CLI's response.
 - SageBar has no account, analytics, or crash reporting. Its only request beyond the providers is the
   update check to `sagebar.io`, which carries no credentials or system profile.
 

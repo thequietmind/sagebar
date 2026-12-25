@@ -4,7 +4,7 @@
 
 # SageBar
 
-**Claude, Codex, and Grok usage in your Mac’s menu bar.**
+**Claude, Codex, Grok, and Antigravity usage in your Mac’s menu bar.**
 
 Free, open source, and native. No account or analytics.
 
@@ -16,7 +16,7 @@ Free, open source, and native. No account or analytics.
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/screenshot-dark.png">
     <source media="(prefers-color-scheme: light)" srcset=".github/assets/screenshot-light.png">
-    <img src=".github/assets/screenshot-light.png" alt="SageBar’s dropdown showing Claude, Codex, and Grok usage" width="380">
+    <img src=".github/assets/screenshot-light.png" alt="SageBar’s dropdown showing Claude, Codex, Grok, and Antigravity usage" width="380">
   </picture>
 </p>
 
@@ -30,7 +30,7 @@ the provider reports one.
 
 ## Features
 
-- Claude session and weekly limits (or monthly spend for usage-billed accounts), Codex limits, and Grok’s weekly pool side by side
+- Claude session and weekly limits (or monthly spend for usage-billed accounts), Codex limits, Grok’s weekly pool, and Antigravity’s Gemini and Claude/GPT limits side by side
 - Percentages or compact fill bars in the menu bar, optionally colored by usage
 - Your choice of which providers take menu bar space, with the rest still in the dropdown
 - Optional reset countdowns, such as `3d4h`
@@ -81,6 +81,11 @@ request, copied from your browser’s developer tools. SageBar reads the shared 
 Settings → Usage tab shows, from `grok.com/rest/grok/credits`; per-product shares are a breakdown of that
 pool, not separate limits.
 
+Antigravity is off by default too. Install its CLI, `agy`, and sign in there, then turn Antigravity on in
+Settings. SageBar runs `agy usage --json` with that existing sign-in, so there’s no session to paste. It uses
+the first `agy` it finds in `~/.local/bin`, `/opt/homebrew/bin`, and `/usr/local/bin`, in that order. Each
+read takes several seconds and stops after 25.
+
 Saving a Claude or Grok session turns that provider on. Disconnect removes the saved session, and an
 expired session needs to be replaced in Settings. Claude’s and Grok’s web usage endpoints are undocumented
 and may change without notice.
@@ -93,8 +98,9 @@ that follows the same used or remaining choice; the tooltip keeps the exact numb
 default; **Color bars by usage** fills them green below 70% used, yellow from 70%, and red from 90%, even
 when showing remaining capacity.
 
-Choose which of Claude, Codex, and Grok to enable in Settings → Providers. Disabled providers disappear from
-the menu bar and dropdown and stop refreshing, but keep their saved connections. At least one stays enabled.
+Choose which of Claude, Codex, Grok, and Antigravity to enable in Settings → Providers. Disabled providers
+disappear from the menu bar and dropdown and stop refreshing, but keep their saved connections. At least one
+stays enabled.
 
 Settings → **Show in menu bar** picks which enabled providers take menu bar space. The ones you leave out stay
 in the dropdown and keep refreshing, and the menu bar tooltip covers only the ones you picked. Every enabled
@@ -108,6 +114,10 @@ off by default, use the same usage window as the percentage, and show `due` when
 Each chosen provider’s primary window appears in the menu bar. The dropdown names its actual duration (Codex’s
 primary window is not always five hours) and shows any additional limits. Claude’s Fable weekly limit stays
 hidden unless **Show Fable weekly limit** is on in Settings.
+
+Antigravity reports separate 5-hour and weekly limits for Gemini models and for Claude and GPT models. The
+dropdown shows all of them, and the menu bar follows whichever is most used, or the first in the dropdown when
+they tie. The menu bar tooltip names that limit.
 
 Each limit in the dropdown takes two lines: its name, reset time, and percentage, then a meter. A limit with
 no reset time says `Not used yet` at 0% used and `Reset time unavailable` otherwise. Hover over a reset time
@@ -130,7 +140,8 @@ For examples of usage percentages, reset countdowns, and weekly limits, see
 
 Pasted sessions live only in your Mac’s Keychain. Each is sent only to its own site (`claude.ai` or
 `grok.com`) over HTTPS; SageBar refuses redirects to other hosts and doesn’t log or store responses. Codex
-handles its own credentials, and SageBar never reads Codex tokens.
+and Antigravity are read through their CLIs, which handle their own credentials; SageBar never reads their
+tokens, and it doesn’t log or store what they return.
 
 Each update check is one HTTPS request for `https://sagebar.io/appcast.xml`. The host sees your IP address
 and a `SageBar/<version> Sparkle/<version>` user agent. No system profile is sent, and SageBar adds no query
@@ -170,11 +181,13 @@ ditto build/SageBar.app /Applications/SageBar.app
 swift build
 swift test
 swift run SageBar --check-codex
+swift run SageBar --check-antigravity
 open build/SageBar.app --args --demo --preview
 build/SageBar.app/Contents/MacOS/SageBar --render-screenshots "$PWD/build/screenshots"
 ```
 
-`--check-codex` makes a live, read-only limit request and prints only percentages and reset descriptions.
+`--check-codex` and `--check-antigravity` each make one live, read-only limit request and print only limit
+names, percentages, and reset descriptions.
 `--demo` uses synthetic readings and makes no provider requests; settings changed in demo mode last until
 it quits, and saved sessions and login items are left alone. `--preview` opens the dashboard window.
 
@@ -185,9 +198,11 @@ demo readings, at 2× (menu bar labels at 3×), for this README and the website.
 window when macOS doesn’t let SageBar take focus. Copy `popup-light.png` and `popup-dark.png` to
 `.github/assets/screenshot-light.png` and `screenshot-dark.png` after changing the dropdown.
 
-`MenuBarSelectionTests` covers which providers the menu bar shows. Core parser tests cover both Claude response formats, Codex window durations, monthly credits,
-restrictions, Grok credit periods and legacy billing, empty responses, reset boundaries, missing reset times,
-and session header validation. Update tests cover when the updater may start and how long the dashboard reminder stays, and
+`MenuBarSelectionTests` covers which providers the menu bar shows. `AntigravityTests` covers Antigravity’s
+limits and which one the menu bar shows. Core parser tests cover both Claude response formats, Codex window
+durations, monthly credits, restrictions, Grok credit periods and legacy billing, empty responses, reset
+boundaries, missing reset times, and session header validation. Update tests cover when the updater may start
+and how long the dashboard reminder stays, and
 `UpdatePrivacyTests` checks the sources and `Scripts/build-app.sh` so SageBar can’t send a system profile or
 add feed parameters.
 
@@ -248,8 +263,9 @@ provider’s own app or website does, without spending tokens.
 MIT License. See [LICENSE](LICENSE).
 
 The bundled Claude and Codex icons come from those apps’ monochrome menu bar assets, and the Grok icon is
-rendered from the mark in grok.com’s logo. Claude, Codex, and Grok are trademarks of their respective
-owners, used here to identify the services SageBar connects to. SageBar isn’t affiliated with Anthropic,
-OpenAI, or xAI.
+rendered from the mark in grok.com’s logo. The Antigravity icon is rendered from artwork in the Antigravity
+IDE app. Claude, Codex, Grok, and Antigravity are trademarks of their respective owners, used here to identify
+the services SageBar connects to; Antigravity and Gemini are trademarks of Google LLC. SageBar isn’t affiliated
+with Anthropic, OpenAI, xAI, or Google.
 
 Protocol reference: [Codex App Server](https://learn.chatgpt.com/docs/app-server).
