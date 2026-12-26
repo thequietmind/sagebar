@@ -80,6 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             popOut: { [weak self] in self?.showDashboardWindow() },
             updater: updater
         ))
+        // Without a preferred size, apps built with recent SDKs open the popover partly above the screen.
+        dashboard.sizingOptions = .preferredContentSize
         popoverDashboard = dashboard
         popover.contentViewController = dashboard
         fitPopoverToScreen()
@@ -157,11 +159,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.title = "SageBar Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
-            window.center()
+            center(window, fitting: controller.view)
             settingsWindow = window
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Apps built with recent SDKs size a new window to its content only when it's shown, too late for centering.
+    private func center(_ window: NSWindow, fitting content: NSView) {
+        window.setContentSize(content.fittingSize)
+        window.center()
     }
 
     /// Hides the standalone window when any part of it is on screen; otherwise brings it back to the front.
@@ -190,8 +198,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             windowDashboard = controller
             dashboardWindow = window
             fitDashboardWindowToScreen()
-            window.layoutIfNeeded()
-            window.center()
+            center(window, fitting: controller.view)
             window.setFrameAutosaveName("SageBarDashboard")
         }
         fitDashboardWindowToScreen()
