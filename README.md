@@ -134,7 +134,7 @@ dropdown, marked, after a refresh error. A reset countdown reaching zero does no
 next read confirms it. Provider restrictions are shown separately from percentages.
 
 For examples of usage percentages, reset countdowns, and weekly limits, see
-[How to check Claude, Codex and Grok usage limits on Mac](https://sagebar.io/how-to-check-ai-usage-limits/).
+[How to check Claude, Codex, Grok and Antigravity usage limits on Mac](https://sagebar.io/how-to-check-ai-usage-limits/).
 
 ## Privacy and security
 
