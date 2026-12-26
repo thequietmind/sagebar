@@ -121,6 +121,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if popover.isShown { popover.performClose(nil); return }
         fitPopoverToScreen()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        // macOS can ignore activate(), and an unfocused popover stays open when you click outside it.
+        popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)
     }
 
