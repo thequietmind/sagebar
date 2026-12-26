@@ -177,6 +177,10 @@ Open the project, choose the shared **SageBar** scheme, and press Run:
 open SageBar.xcodeproj
 ```
 
+Open the project, not the repository folder. Xcode opens the folder as a Swift package, and only one window can
+use a local package at a time. If the build fails with “Missing package product 'SageBarCore'”, close both
+windows and open the project again.
+
 Or make the same Debug build from Terminal, which writes
 `build/DerivedData/Build/Products/Debug/SageBar.app`:
 
