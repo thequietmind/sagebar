@@ -19,7 +19,8 @@ app="build/SageBar.app"
 archive="build/SageBar-$version.zip"
 website_archive="build/SageBar-macOS.zip"
 appcast="build/appcast.xml"
-sparkle_tools=".build/artifacts/sparkle/Sparkle/bin"
+# Where build-app.sh has Xcode download Sparkle.
+sparkle_tools="build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin"
 
 if [[ -z "$(tr -d '[:space:]' < SPARKLE_PUBLIC_KEY)" ]]; then
     printf "SPARKLE_PUBLIC_KEY is empty, so the released app couldn't verify updates and would keep its updater off.\n" >&2
