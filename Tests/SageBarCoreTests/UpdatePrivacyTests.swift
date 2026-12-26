@@ -16,8 +16,20 @@ final class UpdatePrivacyTests: XCTestCase {
         return try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n")
     }
 
-    private func buildScript() throws -> String {
-        try String(contentsOf: packageRoot.appending(path: "Scripts/build-app.sh"), encoding: .utf8)
+    /// Every file that supplies Info.plist values: the plist itself, the project and its scheme, build settings, and
+    /// scripts. Includes Config/Local.xcconfig when a developer has one.
+    private func infoPlistInputs() throws -> [String: String] {
+        let extensions: Set = ["plist", "xcconfig", "entitlements", "pbxproj", "xcscheme", "sh"]
+        var inputs: [String: String] = [:]
+        for directory in ["Config", "SageBar.xcodeproj", "Scripts"] {
+            let root = packageRoot.appending(path: directory)
+            let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil))
+                .compactMap { $0 as? URL }
+                .filter { extensions.contains($0.pathExtension) && !$0.pathComponents.contains("xcuserdata") }
+            XCTAssertFalse(files.isEmpty, "\(directory) has no build inputs")
+            for file in files { inputs["\(directory)/\(file.lastPathComponent)"] = try String(contentsOf: file, encoding: .utf8) }
+        }
+        return inputs
     }
 
     func testUpdaterDelegateAllowsNoSystemProfileKeys() throws {
@@ -34,9 +46,26 @@ final class UpdatePrivacyTests: XCTestCase {
         XCTAssertFalse(sources.contains("SUEnableSystemProfiling"))
     }
 
-    func testInfoPlistUsesThePlainFeedURLWithoutSystemProfiling() throws {
-        let script = try buildScript()
-        XCTAssertTrue(script.contains("<key>SUFeedURL</key><string>https://sagebar.io/appcast.xml</string>"))
-        XCTAssertFalse(script.contains("SUEnableSystemProfiling"))
+    func testInfoPlistInputsCoverEveryFileThatSuppliesValues() throws {
+        let expected: Set = [
+            "Config/Info.plist", "Config/Signing.xcconfig", "SageBar.xcodeproj/project.pbxproj",
+            "SageBar.xcodeproj/SageBar.xcscheme", "Scripts/build-app.sh", "Scripts/set-bundle-metadata.sh"
+        ]
+        XCTAssertEqual(expected.subtracting(try infoPlistInputs().keys), [])
+    }
+
+    func testInfoPlistAloneSuppliesThePlainFeedURL() throws {
+        let data = try Data(contentsOf: packageRoot.appending(path: "Config/Info.plist"))
+        let plist = try XCTUnwrap(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        XCTAssertEqual(plist["SUFeedURL"] as? String, "https://sagebar.io/appcast.xml")
+        for (name, contents) in try infoPlistInputs() where name != "Config/Info.plist" {
+            XCTAssertFalse(contents.contains("SUFeedURL"), "\(name) supplies a second feed URL")
+        }
+    }
+
+    func testNoInfoPlistInputEnablesSystemProfiling() throws {
+        for (name, contents) in try infoPlistInputs() {
+            XCTAssertFalse(contents.contains("SUEnableSystemProfiling"), "\(name) enables system profiling")
+        }
     }
 }

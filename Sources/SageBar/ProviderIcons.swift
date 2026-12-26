@@ -18,9 +18,7 @@ enum ProviderIcons {
     }
 
     private static func load(_ name: String, inset: CGFloat = 0) -> NSImage {
-        let bundle = Bundle.main.url(forResource: "SageBar_SageBar", withExtension: "bundle")
-            .flatMap(Bundle.init(url:)) ?? Bundle.module
-        guard let image = bundle.image(forResource: NSImage.Name(name)) else {
+        guard let image = Bundle.main.image(forResource: NSImage.Name(name)) else {
             preconditionFailure("Missing provider icon: \(name)")
         }
         let bounds = NSRect(origin: .zero, size: image.size).insetBy(dx: inset, dy: inset)

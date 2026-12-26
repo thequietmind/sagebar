@@ -1,0 +1,13 @@
+// Signing for builds from Xcode. Scripts/build-app.sh signs its own app and ignores these settings.
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+// Library validation only loads frameworks signed by the app's team, and ad-hoc signatures have none, so ad-hoc apps
+// need an entitlement to load Sparkle. The identity picks the setting below: "-" becomes "_", and since no setting
+// exists for a certificate's name, certificate-signed apps get no entitlements file.
+AD_HOC_ENTITLEMENTS_FOR__ = Config/AdHoc.entitlements
+CODE_SIGN_ENTITLEMENTS = $(AD_HOC_ENTITLEMENTS_FOR_$(CODE_SIGN_IDENTITY:c99extidentifier))
+
+// Your own team and identity; git ignores this file. See "Build from source" in README.md.
+#include? "Local.xcconfig"
