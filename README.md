@@ -64,8 +64,9 @@ To stop scheduled checks, turn off **Check for updates automatically** in Settin
 Versions released before the updater was added can’t update themselves. Install a newer release manually
 once, and it offers later updates.
 
-`swift run`, `--demo`, and builds without a public key in `SPARKLE_PUBLIC_KEY` never check for updates, and
-their Updates controls are disabled.
+`--demo` and builds without a public key in `SPARKLE_PUBLIC_KEY` never check for updates, and their Updates
+controls are disabled. Once that file holds a key, builds from Xcode and from `Scripts/build-app.sh` check for
+updates as releases do.
 
 ## Connect providers
 
@@ -152,37 +153,126 @@ There’s no SageBar account or analytics. See [SECURITY.md](SECURITY.md) to rep
 
 ## Build from source
 
-Install Xcode or the Xcode Command Line Tools, then:
+Building needs the full Xcode app, version 16 or later; the Command Line Tools alone can’t build the project. The
+first build downloads [Sparkle](https://sparkle-project.org), SageBar’s only dependency, from GitHub at the version
+pinned in `SageBar.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`.
+
+Clone the repository:
 
 ```sh
 git clone https://github.com/thequietmind/sagebar.git
+```
+
+Move into the checkout, where every command below runs:
+
+```sh
 cd sagebar
+```
+
+### Build with Xcode
+
+Open the project, choose the shared **SageBar** scheme, and press Run:
+
+```sh
+open SageBar.xcodeproj
+```
+
+Or make the same Debug build from Terminal, which writes
+`build/DerivedData/Build/Products/Debug/SageBar.app`:
+
+```sh
+xcodebuild -project SageBar.xcodeproj -scheme SageBar -configuration Debug -derivedDataPath build/DerivedData build
+```
+
+Either way you get a complete app that you can copy to Applications. It has the same bundle identifier as the
+installed app, so the two share settings and saved sessions. Quit the installed copy first if you don’t want two
+SageBars in the menu bar.
+
+### Build with the script
+
+Build a Release app at `build/SageBar.app`:
+
+```sh
 bash Scripts/build-app.sh
+```
+
+Open it:
+
+```sh
 open build/SageBar.app
 ```
 
-The first build downloads [Sparkle](https://sparkle-project.org), SageBar’s only dependency, from GitHub at
-the version pinned in `Package.resolved`. The build targets your Mac’s architecture; set
-`SAGEBAR_UNIVERSAL=1` for Apple silicon and Intel. Builds are ad-hoc signed unless `SAGEBAR_SIGN_IDENTITY`
-names a certificate. Ad-hoc builds turn off library validation so they can load the embedded Sparkle
-framework, which has no team signature; builds signed with a certificate keep it. Ad-hoc builds run fine on
-the Mac that built them, but each rebuild looks like a new app to Keychain, which asks again for the saved
-sessions. Signing with an Apple Development certificate keeps the identity stable so **Always Allow**
-sticks:
+Three environment variables change what the script builds:
+
+- `SAGEBAR_SIGN_IDENTITY` names the certificate to sign with. Unset means ad-hoc, whatever the local signing file
+  below says.
+- `SAGEBAR_UNIVERSAL=1` builds for Apple silicon and Intel. Unset builds for your Mac’s architecture only.
+- `SAGEBAR_BUILD_NUMBER` replaces the build number, which is otherwise the git commit count.
+
+### Signing
+
+A fresh clone builds ad-hoc signed, with no Apple team. Ad-hoc builds run fine on the Mac that built them, but
+each rebuild looks like a new app to Keychain, which asks again for the saved sessions. Signing with an Apple
+Development certificate keeps the identity stable so **Always Allow** sticks.
+
+For builds from Xcode, create `Config/Local.xcconfig`, which git ignores, with your own team ID and identity. It
+applies to Debug and Release:
+
+```text
+DEVELOPMENT_TEAM = ABCDE12345
+CODE_SIGN_IDENTITY = Apple Development
+```
+
+The script ignores that file, so name the identity when you run it:
 
 ```sh
 SAGEBAR_SIGN_IDENTITY="Apple Development" bash Scripts/build-app.sh
+```
+
+Copy the signed app to Applications:
+
+```sh
 ditto build/SageBar.app /Applications/SageBar.app
 ```
 
+Ad-hoc builds turn off library validation so they can load the embedded Sparkle framework, which has no team
+signature; builds signed with a certificate keep it. The hardened runtime is on for every build except ad-hoc
+Debug builds, where Xcode leaves it out.
+
 ## Development
 
+The app lives in `Sources/SageBar` and builds with `SageBar.xcodeproj`. Its parsing and display rules live in the
+root Swift package, `SageBarCore`, along with the tests. Xcode picks up files added to `Sources/SageBar` without
+project changes. `Config/Info.plist` holds the fixed `Info.plist` values, while `VERSION`,
+`SPARKLE_PUBLIC_KEY`, and the git commit count supply the version, update key, and build number.
+
+Run the tests:
+
 ```sh
-swift build
 swift test
-swift run SageBar --check-codex
-swift run SageBar --check-antigravity
+```
+
+The remaining commands use the app that `bash Scripts/build-app.sh` builds. Read Codex’s limits once:
+
+```sh
+build/SageBar.app/Contents/MacOS/SageBar --check-codex
+```
+
+Read Antigravity’s limits once:
+
+```sh
+build/SageBar.app/Contents/MacOS/SageBar --check-antigravity
+```
+
+Open the dashboard window with synthetic readings:
+
+```sh
 open build/SageBar.app --args --demo --preview
+```
+
+Render the screenshots:
+
+```sh
 build/SageBar.app/Contents/MacOS/SageBar --render-screenshots "$PWD/build/screenshots"
 ```
 
@@ -202,9 +292,10 @@ window when macOS doesn’t let SageBar take focus. Copy `popup-light.png` and `
 limits and which one the menu bar shows. Core parser tests cover both Claude response formats, Codex window
 durations, monthly credits, restrictions, Grok credit periods and legacy billing, empty responses, reset
 boundaries, missing reset times, and session header validation. Update tests cover when the updater may start
-and how long the dashboard reminder stays, and
-`UpdatePrivacyTests` checks the sources and `Scripts/build-app.sh` so SageBar can’t send a system profile or
-add feed parameters.
+and how long the dashboard reminder stays. `BundleMetadataTests` runs the build step that writes the version,
+build number, and update key. `UpdatePrivacyTests` checks the sources and every file that supplies `Info.plist`
+values, in `Config`, `Scripts`, and `SageBar.xcodeproj`, so SageBar can’t send a system profile, add feed
+parameters, or use another feed URL.
 
 ## Releasing
 
@@ -217,20 +308,20 @@ Store notarization credentials in your Keychain, using an
 xcrun notarytool store-credentials sagebar --apple-id <Apple ID> --team-id <team ID>
 ```
 
-Generate Sparkle’s EdDSA signing key after a first `swift build` has downloaded Sparkle. This stores the
-private key in your login Keychain and prints the public key:
+Generate Sparkle’s EdDSA signing key after a first `bash Scripts/build-app.sh` has downloaded Sparkle and its
+tools. This stores the private key in your login Keychain and prints the public key:
 
 ```sh
-.build/artifacts/sparkle/Sparkle/bin/generate_keys
+build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys
 ```
 
-Put the printed public key in `SPARKLE_PUBLIC_KEY` at the repository root, the one place the build and
-release scripts read it from, and commit it. Then export the private key to a file outside the checkout and
+Put the printed public key in `SPARKLE_PUBLIC_KEY` at the repository root, the one place every
+build and the release script read it from, and commit it. Then export the private key to a file outside the checkout and
 keep it somewhere safe, such as a password manager. If you lose it, you can’t sign updates that installed
 copies will accept:
 
 ```sh
-.build/artifacts/sparkle/Sparkle/bin/generate_keys -x "$HOME/sparkle-private-key"
+build/DerivedData/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x "$HOME/sparkle-private-key"
 ```
 
 Delete the exported file once it’s backed up, and never commit it.
@@ -255,7 +346,7 @@ commit count, so a shallow clone would produce a wrong build number; the release
 ## Contributing
 
 Issues, bug reports, and pull requests are welcome. Please keep changes focused, prefer native macOS
-patterns, and run `swift test` before opening a pull request. New providers should read usage the way the
+patterns, and run `swift test` and build the app before opening a pull request. New providers should read usage the way the
 provider’s own app or website does, without spending tokens.
 
 ## License
