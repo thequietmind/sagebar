@@ -4,7 +4,7 @@ import SageBarCore
 import Sparkle
 
 /// Sparkle's standard updater, or an inactive stand-in that makes no requests and disables the Updates controls.
-/// The feed URL, daily automatic checks, and the ban on automatic downloads come from Info.plist (Scripts/build-app.sh).
+/// The feed URL, daily automatic checks, and the ban on automatic downloads come from Config/Info.plist.
 @MainActor
 final class AppUpdater: NSObject, ObservableObject {
     @Published private(set) var reminder = UpdateReminder()

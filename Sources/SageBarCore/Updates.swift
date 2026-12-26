@@ -2,7 +2,7 @@ import Foundation
 
 public enum UpdaterEligibility {
     /// Sparkle starts only in an app bundle signed for updates and outside demo mode. Otherwise SageBar makes no update
-    /// request and shows no updater error; Sparkle would fail without a public key, and `swift run` has no bundle.
+    /// request and shows no updater error; Sparkle would fail without a public key or an app bundle.
     public static func canStart(bundleURL: URL, publicKey: String?, isDemo: Bool) -> Bool {
         guard !isDemo, bundleURL.pathExtension == "app" else { return false }
         return publicKey?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false

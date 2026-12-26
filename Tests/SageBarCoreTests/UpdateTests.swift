@@ -21,8 +21,8 @@ final class UpdateTests: XCTestCase {
     }
 
     func testUpdaterStaysInactiveOutsideAnAppBundle() {
-        let swiftRunDirectory = URL(fileURLWithPath: "/Users/someone/sagebar/.build/debug", isDirectory: true)
-        XCTAssertFalse(UpdaterEligibility.canStart(bundleURL: swiftRunDirectory, publicKey: publicKey, isDemo: false))
+        let buildDirectory = URL(fileURLWithPath: "/Users/someone/sagebar/.build/debug", isDirectory: true)
+        XCTAssertFalse(UpdaterEligibility.canStart(bundleURL: buildDirectory, publicKey: publicKey, isDemo: false))
     }
 
     func testScheduledUpdateShowsReminderUntilTheSessionFinishes() {
