@@ -64,9 +64,8 @@ To stop scheduled checks, turn off **Check for updates automatically** in Settin
 Versions released before the updater was added can’t update themselves. Install a newer release manually
 once, and it offers later updates.
 
-`--demo` and builds without a public key in `SPARKLE_PUBLIC_KEY` never check for updates, and their Updates
-controls are disabled. Once that file holds a key, builds from Xcode and from `Scripts/build-app.sh` check for
-updates as releases do.
+Builds from Xcode and from `Scripts/build-app.sh` check for updates as releases do. `--demo` and builds without a
+public key in `SPARKLE_PUBLIC_KEY` never check, and their Updates controls are disabled.
 
 ## Connect providers
 
