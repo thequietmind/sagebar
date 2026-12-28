@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- SageBar no longer keeps a processor core busy by redrawing its menu bar item nonstop, which could happen with more than one display.
+
 ## 1.2.0
 
 - Antigravity is a fourth provider, with its 5-hour and weekly limits for Gemini and for Claude and GPT models. It's off by default. Install its CLI, `agy`, sign in there, then turn Antigravity on in Settings.

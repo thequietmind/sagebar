@@ -40,6 +40,15 @@ struct SageBarApplication {
     }
 }
 
+/// Everything the menu bar item's image, tooltip, and accessibility value depend on.
+private struct MenuBarStatus: Equatable {
+    let readings: [MenuBarReading]
+    let style: MenuBarStyle
+    let colored: Bool
+    let showRemaining: Bool
+    let appearance: NSAppearance.Name?
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let store = UsageStore(demo: CommandLine.arguments.contains("--demo"))
@@ -58,6 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var subscription: AnyCancellable?
     private var statusTimer: Timer?
     private var appearanceObservation: NSKeyValueObservation?
+    private var shownStatus: MenuBarStatus?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = MainMenu.make()
@@ -98,10 +108,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func updateStatus() {
         guard let button = item?.button else { return }
-        let readings = store.menuBarReadings()
-        let metric = store.showRemaining ? "remaining" : "used"
+        let status = MenuBarStatus(
+            readings: store.menuBarReadings(), style: store.menuBarStyle, colored: store.colorBars,
+            showRemaining: store.showRemaining, appearance: button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+        )
+        // Setting the image makes macOS copy the item to every display's menu bar, which briefly changes the button's
+        // appearance and calls this again, so setting an unchanged image would loop forever.
+        guard status != shownStatus else { return }
+        shownStatus = status
+        let readings = status.readings
+        let metric = status.showRemaining ? "remaining" : "used"
         button.title = ""
-        button.image = MenuBarLabel.image(readings: readings, style: store.menuBarStyle, colored: store.colorBars)
+        button.image = MenuBarLabel.image(readings: readings, style: status.style, colored: status.colored)
         button.toolTip = readings.map { reading in
             let usage = reading.value == "—" ? "unavailable" : "\(reading.value) \(metric)"
             let reset = reading.reset.map { " · reset \($0)" } ?? ""

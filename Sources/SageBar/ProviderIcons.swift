@@ -31,7 +31,7 @@ enum ProviderIcons {
     }
 }
 
-struct MenuBarReading {
+struct MenuBarReading: Equatable {
     let provider: Provider
     let value: String
     /// Displayed share of the bar (used or remaining); nil when the reading is unavailable.
